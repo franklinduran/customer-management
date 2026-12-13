@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: oriontek-postgres
+    environment:
+      POSTGRES_DB: oriontek
+      POSTGRES_USER: oriontek
+      POSTGRES_PASSWORD: oriontek
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U oriontek -d oriontek"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build: ./backend
+    container_name: oriontek-backend
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/oriontek
+      DB_USERNAME: oriontek
+      DB_PASSWORD: oriontek
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8080'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  frontend:
+    build: ./frontend
+    container_name: oriontek-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
